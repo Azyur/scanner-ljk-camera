@@ -1,0 +1,101 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kamera Scanner LJK</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 15px;
+      background: #f2f4f7;
+    }
+    video {
+      width: 100%;
+      max-width: 600px;
+      background: #222;
+      border-radius: 10px;
+    }
+    button {
+      padding: 14px 20px;
+      margin: 8px;
+      border: 0;
+      border-radius: 8px;
+      background: #0d6efd;
+      color: white;
+      font-size: 16px;
+    }
+    button:disabled {
+      opacity: .5;
+    }
+  </style>
+</head>
+<body>
+  <h2>Kamera Scanner LJK</h2>
+  <video id="video" autoplay playsinline muted></video>
+  <br>
+  <button id="start">Aktifkan Kamera</button>
+  <button id="capture" disabled>Ambil Foto</button>
+  <canvas id="canvas" hidden></canvas>
+  <p id="status">Tekan Aktifkan Kamera untuk memulai.</p>
+
+  <script>
+    const video = document.getElementById('video');
+    const start = document.getElementById('start');
+    const capture = document.getElementById('capture');
+    const status = document.getElementById('status');
+    let stream;
+
+    start.addEventListener('click', async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1600 },
+            height: { ideal: 1200 }
+          },
+          audio: false
+        });
+
+        video.srcObject = stream;
+        await video.play();
+        capture.disabled = false;
+        status.textContent = 'Kamera aktif. Posisikan LJK di depan kamera.';
+      } catch (error) {
+        status.textContent = 'Kamera gagal dibuka: ' + error.name +
+          ' — ' + error.message;
+      }
+    });
+
+    capture.addEventListener('click', () => {
+      const canvas = document.getElementById('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+
+      canvas.toBlob(blob => {
+        if (!blob) {
+          status.textContent = 'Gagal mengambil foto.';
+          return;
+        }
+
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage({
+            type: 'LJK_CAMERA_CAPTURE',
+            image: blob
+          }, '*');
+          status.textContent = 'Foto dikirim ke aplikasi Scanner LJK.';
+        } else {
+          status.textContent = 'Aplikasi Scanner LJK tidak ditemukan. Buka kamera dari aplikasi Scanner LJK.';
+        }
+      }, 'image/jpeg', 0.9);
+    });
+
+    window.addEventListener('beforeunload', () => {
+      if (stream) stream.getTracks().forEach(track => track.stop());
+    });
+  </script>
+</body>
+</html>
